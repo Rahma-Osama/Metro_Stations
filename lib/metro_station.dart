@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
@@ -28,18 +31,22 @@ class _MetroStationState extends State<MetroStation> {
   final TextEditingController addressController = TextEditingController();
 
   String result = "";
-  String nearestStation = "";
 
-  late final List<Station> allStations;
+  List<Station> allStations = [];
 
   @override
   void initState() {
     super.initState();
-    allStations = [
-      ...line1.map((name) => Station(name, 30.0444, 31.2357)),
-      ...line2.map((name) => Station(name, 30.0500, 31.2333)),
-      ...line3.map((name) => Station(name, 30.0600, 31.2200)),
-    ];
+    loadStations();
+  }
+
+  Future<void> loadStations() async {
+    final data = await rootBundle.loadString('assets/data/stations.json');
+    final List<dynamic> jsonList = jsonDecode(data);
+
+    setState(() {
+      allStations = jsonList.map((e) => Station(e['name'], e['lat'], e['lng'])).toList();
+    });
   }
 
   @override
@@ -53,6 +60,7 @@ class _MetroStationState extends State<MetroStation> {
         child: SingleChildScrollView(
           child: Column(
             children: [
+              // Start Station
               Row(
                 children: [
                   Expanded(
@@ -75,7 +83,7 @@ class _MetroStationState extends State<MetroStation> {
                         return;
                       }
                       final station = allStations.firstWhere(
-                        (s) => s.name == startController.text,
+                            (s) => s.name == startController.text,
                         orElse: () => allStations.first,
                       );
                       final uri = Uri.parse(
@@ -122,20 +130,14 @@ class _MetroStationState extends State<MetroStation> {
               ),
               const SizedBox(height: 20),
 
+              // Nearest Station Button (simplified)
               ElevatedButton(
                 onPressed: getNearestStation,
                 child: const Text("Nearest Station"),
               ),
-              const SizedBox(height: 10),
-              Text(
-                nearestStation,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
               const SizedBox(height: 20),
 
+              // Address Input
               Row(
                 children: [
                   Expanded(
@@ -152,9 +154,7 @@ class _MetroStationState extends State<MetroStation> {
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton(
-                    onPressed: () async {
-                    await  getNearestStationFromAddress();
-                    },
+                    onPressed: getNearestStationFromAddress,
                     child: const Text("station"),
                   ),
                 ],
@@ -166,76 +166,50 @@ class _MetroStationState extends State<MetroStation> {
     );
   }
 
-  
+  // Nearest Station from Address
   Future<void> getNearestStationFromAddress() async {
-  if (addressController.text.isEmpty) {
-    Get.snackbar('Error', 'Please enter an address');
-    return;
-  }
-
-  try {
-    List<Location> locations = await locationFromAddress(addressController.text);
-    final double lat = locations.first.latitude;
-    final double lng = locations.first.longitude;
-
-    // البحث عن أقرب محطة
-    Station nearest = allStations.first;
-    double minDistance = Geolocator.distanceBetween(lat, lng, nearest.lat, nearest.lng);
-
-    for (final station in allStations) {
-      final distance = Geolocator.distanceBetween(lat, lng, station.lat, station.lng);
-      if (distance < minDistance) {
-        minDistance = distance;
-        nearest = station;
-      }
-    }
-
-    // تحديث End Station TextField فورًا
-    setState(() {
-      endController.text = nearest.name;
-      nearestStation =
-          "Nearest Station: ${nearest.name} (${(minDistance / 1000).toStringAsFixed(2)} km)";
-    });
-
-    // عرض النتيجة في Snackbar
-    Get.snackbar(
-      'Arrival Station',
-      'Nearest station to the address is ${nearest.name}',
-      snackPosition: SnackPosition.BOTTOM,
-      duration: const Duration(seconds: 3),
-    );
-
-    // فتح الموقع في Google Maps (اختياري)
-    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${nearest.lat},${nearest.lng}');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
-  } catch (e) {
-    Get.snackbar('Error', 'Could not find this address');
-  }
-}
-
-
-  Future<void> getNearestStation() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      Get.snackbar('Error', 'Location services are disabled.');
+    print(addressController.text);
+    if (addressController.text.isEmpty) {
+      Get.snackbar('Error', 'Please enter an address');
       return;
     }
+
+    try {
+      List<Location> locations = await locationFromAddress(addressController.text);
+      print(locations.length);
+      final double lat = locations.first.latitude;
+      final double lng = locations.first.longitude;
+
+      Station nearest = allStations.first;
+      double minDistance = Geolocator.distanceBetween(lat, lng, nearest.lat, nearest.lng);
+
+      for (final station in allStations) {
+        final distance = Geolocator.distanceBetween(lat, lng, station.lat, station.lng);
+        if (distance < minDistance) {
+          minDistance = distance;
+          nearest = station;
+        }
+      }
+
+      setState(() {
+        endController.text = nearest.name;
+      });
+    } catch (e) {
+      Get.snackbar('Error', 'Could not find this address');
+    }
+  }
+
+  // Nearest Station from device location
+  Future<void> getNearestStation() async {
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) return;
 
     LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        Get.snackbar('Error', 'Location permissions are denied');
-        return;
-      }
+      if (permission == LocationPermission.denied) return;
     }
-
-    if (permission == LocationPermission.deniedForever) {
-      Get.snackbar('Error', 'Location permissions are permanently denied.');
-      return;
-    }
+    if (permission == LocationPermission.deniedForever) return;
 
     final position = await Geolocator.getCurrentPosition();
 
@@ -262,13 +236,6 @@ class _MetroStationState extends State<MetroStation> {
 
     setState(() {
       startController.text = nearest.name;
-      nearestStation =
-          "Nearest Station: ${nearest.name} (${(minDistance / 1000).toStringAsFixed(2)} km)";
     });
-
-    final uri = Uri.parse(
-      'https://www.google.com/maps/search/?api=1&query=${nearest.lat},${nearest.lng}',
-    );
-    await launchUrl(uri);
   }
 }
