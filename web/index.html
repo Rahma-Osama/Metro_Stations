@@ -33,6 +33,13 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <script>
+  // للتأكد من أن navigator.geolocation متاح على Web
+  if (!("geolocation" in navigator)) {
+    alert("Geolocation is not supported by your browser");
+  }
+</script>
+
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

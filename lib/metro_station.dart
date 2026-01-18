@@ -168,48 +168,52 @@ class _MetroStationState extends State<MetroStation> {
 
   
   Future<void> getNearestStationFromAddress() async {
-    if (addressController.text.isEmpty) {
-      Get.snackbar('Error', 'Please enter an address');
-      return;
-    }
-
-    try {
-      List<Location> locations = await locationFromAddress(
-        addressController.text,
-      );
-      final double lat = locations.first.latitude;
-      final double lng = locations.first.longitude;
-
-      Station nearest = allStations.first;
-      double minDistance = Geolocator.distanceBetween(
-        lat,
-        lng,
-        nearest.lat,
-        nearest.lng,
-      );
-
-      for (final station in allStations) {
-        final distance = Geolocator.distanceBetween(
-          lat,
-          lng,
-          station.lat,
-          station.lng,
-        );
-        if (distance < minDistance) {
-          minDistance = distance;
-          nearest = station;
-        }
-      }
-
-      setState(() {
-        endController.text = nearest.name;
-      });
-
-      Get.snackbar('Arrival Station', 'Nearest station is ${nearest.name}');
-    } catch (e) {
-      Get.snackbar('Error', 'Could not find this address');
-    }
+  if (addressController.text.isEmpty) {
+    Get.snackbar('Error', 'Please enter an address');
+    return;
   }
+
+  try {
+    List<Location> locations = await locationFromAddress(addressController.text);
+    final double lat = locations.first.latitude;
+    final double lng = locations.first.longitude;
+
+    // البحث عن أقرب محطة
+    Station nearest = allStations.first;
+    double minDistance = Geolocator.distanceBetween(lat, lng, nearest.lat, nearest.lng);
+
+    for (final station in allStations) {
+      final distance = Geolocator.distanceBetween(lat, lng, station.lat, station.lng);
+      if (distance < minDistance) {
+        minDistance = distance;
+        nearest = station;
+      }
+    }
+
+    // تحديث End Station TextField فورًا
+    setState(() {
+      endController.text = nearest.name;
+      nearestStation =
+          "Nearest Station: ${nearest.name} (${(minDistance / 1000).toStringAsFixed(2)} km)";
+    });
+
+    // عرض النتيجة في Snackbar
+    Get.snackbar(
+      'Arrival Station',
+      'Nearest station to the address is ${nearest.name}',
+      snackPosition: SnackPosition.BOTTOM,
+      duration: const Duration(seconds: 3),
+    );
+
+    // فتح الموقع في Google Maps (اختياري)
+    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${nearest.lat},${nearest.lng}');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    }
+  } catch (e) {
+    Get.snackbar('Error', 'Could not find this address');
+  }
+}
 
 
   Future<void> getNearestStation() async {
