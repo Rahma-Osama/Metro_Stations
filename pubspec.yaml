@@ -37,6 +37,9 @@ dependencies:
   get: ^4.6.5
   geolocator: ^14.0.2
   url_launcher: ^6.3.2
+  dropdown_search: ^6.0.2
+  geocoding: ^3.0.0
+  font_awesome_flutter: ^10.12.0
 
 dev_dependencies:
   flutter_test:
