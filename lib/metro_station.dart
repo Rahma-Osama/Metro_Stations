@@ -4,9 +4,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:stations/widgets/selection_station.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:stations/widgets/metor_lines.dart'; // خطوط المترو
-import 'package:stations/widgets/logic.dart'; // دوال مساعدة
+import 'package:stations/widgets/metor_lines.dart';
+import 'package:stations/widgets/logic.dart';
 
 class Station {
   final String name;
@@ -16,7 +15,6 @@ class Station {
   Station(this.name, this.lat, this.lng);
 }
 
-// الصفحة الرئيسية
 class MetroStation extends StatefulWidget {
   const MetroStation({super.key});
 
@@ -124,7 +122,6 @@ class _MetroStationState extends State<MetroStation> {
               ),
               const SizedBox(height: 20),
 
-              // زرار أقرب محطة
               ElevatedButton(
                 onPressed: getNearestStation,
                 child: const Text("Nearest Station"),
@@ -139,7 +136,6 @@ class _MetroStationState extends State<MetroStation> {
               ),
               const SizedBox(height: 20),
 
-              // Address + nearest for End Station
               Row(
                 children: [
                   Expanded(
@@ -156,7 +152,9 @@ class _MetroStationState extends State<MetroStation> {
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton(
-                    onPressed: getNearestStationFromAddress,
+                    onPressed: () async {
+                    await  getNearestStationFromAddress();
+                    },
                     child: const Text("station"),
                   ),
                 ],
@@ -168,7 +166,7 @@ class _MetroStationState extends State<MetroStation> {
     );
   }
 
-  // البحث عن أقرب محطة من العنوان
+  
   Future<void> getNearestStationFromAddress() async {
     if (addressController.text.isEmpty) {
       Get.snackbar('Error', 'Please enter an address');
@@ -213,7 +211,7 @@ class _MetroStationState extends State<MetroStation> {
     }
   }
 
-  // أقرب محطة حسب الموقع الحالي
+
   Future<void> getNearestStation() async {
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
